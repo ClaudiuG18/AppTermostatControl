@@ -221,8 +221,15 @@ public partial class SettingsPage : ContentPage
         }
 
 
-        esp.Name = name.Trim();
-        esp.IpAddress = ip.Trim();
+        var saved = configs.FirstOrDefault(x => x.Id == esp.Id);
+        if (saved == null)
+        {
+            LoadEspList();
+            return;
+        }
+
+        saved.Name = name.Trim();
+        saved.IpAddress = ip.Trim();
 
         _espConfigService.SaveAll(configs);
 

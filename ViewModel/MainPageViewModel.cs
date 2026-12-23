@@ -29,7 +29,6 @@ public class MainPageViewModel : INotifyPropertyChanged
             LoadEspConfigs
         );
 
-        LoadEspConfigs();
     }
 
     // =====================================================
@@ -56,51 +55,46 @@ public class MainPageViewModel : INotifyPropertyChanged
 
     public async Task StartPolling()
     {
-        if (_pollingCts != null)
+        if (_pollingCts is { IsCancellationRequested: false })
             return;
 
-        _pollingCts =
-            new CancellationTokenSource();
+        using var session = new CancellationTokenSource();
+        _pollingCts = session;
+        var token = session.Token;
 
         try
         {
-            while (
-                !_pollingCts.Token.IsCancellationRequested)
+            LoadEspConfigs();
+            while (!token.IsCancellationRequested)
             {
                 foreach (var card in EspCards.ToList())
                 {
-                    await UpdateEsp(card);
+                    token.ThrowIfCancellationRequested();
+                    await UpdateEsp(card, token);
                 }
 
-                await Task.Delay(
-                    TimeSpan.FromSeconds(1),
-                    _pollingCts.Token
-                );
+                await Task.Delay(TimeSpan.FromSeconds(1), token);
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            // Oprire normală
         }
         finally
         {
-            _pollingCts.Dispose();
-            _pollingCts = null;
+            if (ReferenceEquals(_pollingCts, session))
+                _pollingCts = null;
         }
     }
 
-    // =====================================================
-    // UPDATE UN ESP
-    // =====================================================
-
     private async Task UpdateEsp(
-        EspCardViewModel card)
+        EspCardViewModel card, CancellationToken token)
     {
         var data =
             await _espService.GetEspData(
-                card.IpAddress
+                card.IpAddress, token
             );
 
+        token.ThrowIfCancellationRequested();
         if (data != null)
         {
             card.UpdateData(data);

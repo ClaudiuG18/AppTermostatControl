@@ -24,7 +24,7 @@ public class EspConfigService
 
         try
         {
-            return JsonSerializer.Deserialize<List<EspConfig>>(json)
+            return JsonSerializer.Deserialize(json, EspJsonContext.Default.ListEspConfig)
                    ?? new List<EspConfig>();
         }
         catch
@@ -40,7 +40,7 @@ public class EspConfigService
 
     public void SaveAll(List<EspConfig> configs)
     {
-        string json = JsonSerializer.Serialize(configs);
+        string json = JsonSerializer.Serialize(configs, EspJsonContext.Default.ListEspConfig);
 
         Preferences.Default.Set(
             PreferencesKey,

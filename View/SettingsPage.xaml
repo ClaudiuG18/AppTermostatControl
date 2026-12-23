@@ -18,6 +18,10 @@
                 FontAttributes="Bold"
                 HorizontalOptions="Center" />
 
+            <Label
+                IsVisible="{OnPlatform iOS=True, Default=False}"
+                Text="Conectează iPhone-ul sau iPad-ul la rețeaua termostatelor. Dacă nu apar camerele, verifică accesul la Rețea locală în configurările iOS pentru Termostat." />
+
             <Button
                 Text="+ ADAUGĂ ESP"
                 FontSize="18"

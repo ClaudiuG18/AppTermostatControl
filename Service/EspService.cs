@@ -21,7 +21,7 @@ public class EspService
     // =====================================================
 
     public async Task<EspData?> GetEspData(
-        string ipAddress)
+        string ipAddress, CancellationToken token = default)
     {
         string url =
             $"http://{ipAddress}/api/data";
@@ -29,7 +29,11 @@ public class EspService
         try
         {
             return await _httpClient
-                .GetFromJsonAsync<EspData>(url);
+                .GetFromJsonAsync(url, EspJsonContext.Default.EspData, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -55,17 +59,12 @@ public class EspService
         string url =
             $"http://{ipAddress}/api/control";
 
-        var command = new
-        {
-            setpoint,
-            calibTemp,
-            hyst
-        };
+        var command = new EspControl(setpoint, calibTemp, hyst);
 
         try
         {
             string json =
-                JsonSerializer.Serialize(command);
+                JsonSerializer.Serialize(command, EspJsonContext.Default.EspControl);
 
             Console.WriteLine($"POST: {url}");
             Console.WriteLine($"JSON: {json}");
@@ -77,7 +76,7 @@ public class EspService
                     "application/json"
                 );
 
-            var response =
+            using var response =
                 await _httpClient.PostAsync(
                     url,
                     content
