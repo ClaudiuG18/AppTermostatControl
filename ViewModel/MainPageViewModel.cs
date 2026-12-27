@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
+using Microsoft.Maui.ApplicationModel;
 using TermostatAndroid.Service;
 
 namespace TermostatAndroid.ViewModel;
@@ -70,17 +71,25 @@ public class MainPageViewModel : INotifyPropertyChanged
             LoadEspConfigs();
             while (!token.IsCancellationRequested)
             {
-                foreach (var card in EspCards.ToList())
-                {
-                    token.ThrowIfCancellationRequested();
-                    await UpdateEsp(card, token);
-                }
+                // A slow or unreachable room must not delay all other rooms.
+                var cards = EspCards.ToList();
+                await Task.WhenAll(cards.Select(card => UpdateEsp(card, token)));
 
                 await Task.Delay(TimeSpan.FromSeconds(1), token);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"ESP polling stopped unexpectedly: {ex}");
+            if (!token.IsCancellationRequested)
+                await MainThread.InvokeOnMainThreadAsync(() =>
+                {
+                    if (ReferenceEquals(_pollingCts, session))
+                        foreach (var card in EspCards) card.RequestFailed();
+                });
         }
         finally
         {
@@ -97,15 +106,22 @@ public class MainPageViewModel : INotifyPropertyChanged
                 card.IpAddress, token
             );
 
-        token.ThrowIfCancellationRequested();
-        if (data != null)
+        await MainThread.InvokeOnMainThreadAsync(() =>
         {
-            card.UpdateData(data);
-        }
-        else
-        {
-            card.RequestFailed();
-        }
+            token.ThrowIfCancellationRequested();
+            if (!EspCards.Contains(card)) return;
+
+            if (data != null)
+                card.UpdateData(data);
+            else
+                card.RequestFailed();
+        });
+    }
+
+    public void ExpireStaleCards()
+    {
+        foreach (var card in EspCards)
+            card.ExpireIfStale();
     }
 
     // =====================================================

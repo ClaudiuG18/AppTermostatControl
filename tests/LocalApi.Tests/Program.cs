@@ -101,6 +101,27 @@ var tests = new (string Name, Func<Task> Run)[]
         Check(card.IsOnline && card.ConnectionStatus == "Online" && card.Temp == 21.5 &&
             card.Setpoint == 20 && card.CurrentEspData == data);
     })),
+    ("Telemetry freshness expires without a polling response and recovers", () => Sync(() =>
+    {
+        long now = 100;
+        var card = new EspCardViewModel(new EspConfig { Id = Id, Name = "Bench", IpAddress = Ip }, () => now);
+        var data = JsonSerializer.Deserialize(Telemetry, EspJsonContext.Default.EspData)!;
+        var notifications = new List<string?>();
+        card.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+        card.UpdateData(data);
+        now += EspCardViewModel.TelemetryMaxAgeMs - 1;
+        card.ExpireIfStale();
+        Check(card.IsOnline);
+        now++;
+        notifications.Clear();
+        card.ExpireIfStale();
+        Check(!card.IsOnline && card.CurrentEspData is null &&
+            notifications.Contains(nameof(EspCardViewModel.IsOnline)) &&
+            notifications.Contains(nameof(EspCardViewModel.ConnectionStatus)));
+        card.UpdateData(data);
+        card.ExpireIfStale();
+        Check(card.IsOnline && card.Temp == 21.5);
+    })),
     ("Private IPv4 range boundaries", () => Sync(() =>
     {
         foreach (var address in new[] { "10.0.0.1", "172.16.0.1", "172.31.255.254", "192.168.2.144" })

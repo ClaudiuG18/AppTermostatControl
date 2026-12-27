@@ -1,4 +1,5 @@
-﻿using TermostatAndroid.View;
+﻿using Microsoft.Maui.Dispatching;
+using TermostatAndroid.View;
 using TermostatAndroid.ViewModel;
 
 namespace TermostatAndroid;
@@ -7,7 +8,7 @@ public partial class MainPage : ContentPage
 {
     private readonly MainPageViewModel _viewModel;
 
-    private Task? _pollingTask;
+    private readonly IDispatcherTimer _freshnessTimer;
 
 
     public MainPage()
@@ -19,6 +20,17 @@ public partial class MainPage : ContentPage
 
         BindingContext =
             _viewModel;
+
+        _freshnessTimer = Dispatcher.CreateTimer();
+        _freshnessTimer.Interval = TimeSpan.FromSeconds(1);
+        _freshnessTimer.IsRepeating = true;
+        _freshnessTimer.Tick += (_, _) =>
+        {
+            _viewModel.ExpireStaleCards();
+            // The view model ignores this call if a polling session is active.
+            // If a session ended unexpectedly, recover without navigation.
+            _ = _viewModel.StartPolling();
+        };
     }
 
 
@@ -26,8 +38,8 @@ public partial class MainPage : ContentPage
     {
         base.OnAppearing();
 
-        _pollingTask =
-            _viewModel.StartPolling();
+        _ = _viewModel.StartPolling();
+        _freshnessTimer.Start();
     }
 
 
@@ -35,6 +47,7 @@ public partial class MainPage : ContentPage
     {
         base.OnDisappearing();
 
+        _freshnessTimer.Stop();
         _viewModel.StopPolling();
     }
 
@@ -50,6 +63,7 @@ public partial class MainPage : ContentPage
             is not EspCardViewModel card)
             return;
 
+        card.ExpireIfStale();
         var espData = card.CurrentEspData;
 
         if (!card.IsOnline || espData == null)

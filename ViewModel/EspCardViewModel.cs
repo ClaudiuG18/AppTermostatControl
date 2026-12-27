@@ -5,8 +5,11 @@ namespace TermostatAndroid.ViewModel;
 
 public class EspCardViewModel : INotifyPropertyChanged
 {
+    public const long TelemetryMaxAgeMs = 8_000;
     private readonly EspConfig _config;
+    private readonly Func<long> _clock;
     private EspData? _data;
+    private long _lastValidTelemetry;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -32,13 +35,15 @@ public class EspCardViewModel : INotifyPropertyChanged
 
     public EspData? CurrentEspData => _data;
 
-    public EspCardViewModel(EspConfig config)
+    public EspCardViewModel(EspConfig config, Func<long>? clock = null)
     {
         _config = config;
+        _clock = clock ?? (() => Environment.TickCount64);
     }
 
     public void UpdateData(EspData data)
     {
+        _lastValidTelemetry = _clock();
         _data = data;
         NotifyState();
     }
@@ -50,6 +55,12 @@ public class EspCardViewModel : INotifyPropertyChanged
         if (_data is null) return;
         _data = null;
         NotifyState();
+    }
+
+    public void ExpireIfStale()
+    {
+        if (_data is not null && _clock() - _lastValidTelemetry >= TelemetryMaxAgeMs)
+            RequestFailed();
     }
 
     private void NotifyState()
