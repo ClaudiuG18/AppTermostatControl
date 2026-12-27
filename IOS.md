@@ -1,4 +1,4 @@
-# Termostat pentru iPhone și iPad
+# AppTermostatControl pentru iPhone și iPad
 
 Proiectul MAUI folosește aceleași pagini ca Android. Pentru iOS folosește SDK .NET 10, workload-ul maui-ios și versiunea Xcode compatibilă cu acel workload. Verifică SDK-ul activ cu `dotnet --version` (10.0.x). Pe Windows poți lucra cu Visual Studio și un Mac conectat prin Pair to Mac.
 

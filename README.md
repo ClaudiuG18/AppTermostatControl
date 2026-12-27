@@ -1,6 +1,6 @@
-# Thermostat Control App
+# AppTermostatControl
 
-An Android application built with C# and .NET MAUI to monitor and control ESP-based thermostats through a Node.js backend running on Linux.
+A mobile application built with C# and .NET MAUI to monitor and control ESP-based thermostats directly on the local network. Android is implemented; iOS support is under development.
 
 ## Screenshots
 
@@ -20,7 +20,7 @@ Provides controls for the target temperature and sensor calibration, along with 
 - Display device connectivity and heating status
 - Adjust the target temperature
 - Calibrate temperature sensor readings
-- Communicate with a Node.js backend through HTTP/REST
+- Communicate directly with ESP devices through HTTP/REST
 - Manage ESP-based thermostat devices
 
 ## Architecture
@@ -31,7 +31,7 @@ Provides controls for the target temperature and sensor calibration, along with 
 - **Hardware:** ESP-based devices
 - **Server environment:** Linux
 
-The mobile application retrieves device data from the backend and sends control settings through the API. The backend exchanges data with the ESP devices.
+The mobile application retrieves device data from the ESP local API (`GET /api/data`) and sends control settings directly to the ESP (`POST /api/control`). The separate Node.js backend serves the WebTermostat application.
 
 ## Project Goals
 
@@ -43,6 +43,8 @@ This personal project combines mobile application development, backend integrati
 
 ## Repositories
 
-- Mobile application: https://github.com/ClaudiuG18/TermostatDotnetMaui
-- Backend server: https://github.com/ClaudiuG18/LocalServer/tree/DotnetMAUI
+- Mobile application: https://github.com/ClaudiuG18/AppTermostatControl
+- Backend server: https://github.com/ClaudiuG18/LocalServer
+- Web application: https://github.com/ClaudiuG18/WebTermostat
+- Firmware: https://github.com/ClaudiuG18/ESP_Cod_Termostat
 
