@@ -52,7 +52,7 @@ public partial class MainPage : ContentPage
 
         var espData = card.CurrentEspData;
 
-        if (espData == null)
+        if (!card.IsOnline || espData == null)
             return;
 
         await Shell.Current.GoToAsync(

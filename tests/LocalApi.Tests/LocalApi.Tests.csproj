@@ -13,5 +13,6 @@
     <Compile Include="../../Model/EspContract.cs" Link="EspContract.cs" />
     <Compile Include="../../Model/EspJsonContext.cs" Link="EspJsonContext.cs" />
     <Compile Include="../../Service/EspService.cs" Link="EspService.cs" />
+    <Compile Include="../../ViewModel/EspCardViewModel.cs" Link="EspCardViewModel.cs" />
   </ItemGroup>
 </Project>

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using TermostatAndroid.Model;
 using TermostatAndroid.Service;
+using TermostatAndroid.ViewModel;
 
 const string Ip = "192.168.2.144";
 const string Id = "Test1";
@@ -77,6 +78,28 @@ var tests = new (string Name, Func<Task> Run)[]
             Check(await new EspService(client).GetEspData(Ip) is null);
         }
     }),
+    ("Offline configured card has no fabricated telemetry", () => Sync(() =>
+    {
+        var card = new EspCardViewModel(new EspConfig { Id = Id, Name = "Bench", IpAddress = Ip });
+        Check(!card.IsOnline && card.ConnectionStatus == "Offline" && card.Name == "Bench");
+        Check(card.Temp is null && card.Hum is null && card.Setpoint is null &&
+            card.CalibTemp is null && card.Relay is null && card.CurrentEspData is null);
+    })),
+    ("Card disconnect clears stale values and reconnect restores telemetry", () => Sync(() =>
+    {
+        var card = new EspCardViewModel(new EspConfig { Id = Id, Name = "Bench", IpAddress = Ip });
+        var data = JsonSerializer.Deserialize(Telemetry, EspJsonContext.Default.EspData)!;
+        card.UpdateData(data);
+        Check(card.IsOnline && card.Temp == 21.5 && card.Setpoint == 20 && card.Relay == 0);
+        card.RequestFailed();
+        card.RequestFailed();
+        Check(!card.IsOnline && card.ConnectionStatus == "Offline" && card.Id == Id && card.IpAddress == Ip);
+        Check(card.Temp is null && card.Hum is null && card.Setpoint is null && card.Relay is null &&
+            card.CurrentEspData is null);
+        card.UpdateData(data);
+        Check(card.IsOnline && card.ConnectionStatus == "Online" && card.Temp == 21.5 &&
+            card.Setpoint == 20 && card.CurrentEspData == data);
+    })),
     ("Private IPv4 range boundaries", () => Sync(() =>
     {
         foreach (var address in new[] { "10.0.0.1", "172.16.0.1", "172.31.255.254", "192.168.2.144" })

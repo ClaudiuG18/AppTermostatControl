@@ -31,9 +31,7 @@
 
                     <DataTemplate>
 
-                        <Border
-                            Padding="20"
-                            IsVisible="{Binding IsOnline}">
+                        <Border Padding="20">
 
                             <VerticalStackLayout
                                 Spacing="10">
@@ -46,6 +44,11 @@
                                     FontAttributes="Bold"
                                     HorizontalOptions="Center" />
 
+
+                                <Label
+                                    Text="{Binding ConnectionStatus}"
+                                    FontSize="16"
+                                    HorizontalOptions="Center" />
 
                                 <!-- TEMPERATURA -->
 
@@ -72,7 +75,7 @@
                                 <!-- SETPOINT -->
 
                                 <Label
-                                    Text="{Binding Setpoint, StringFormat='Setpoint: {0:F1} °C'}"
+                                    Text="{Binding Setpoint, StringFormat='Setpoint: {0:F1} °C', TargetNullValue='Setpoint: —'}"
                                     FontSize="20"
                                     HorizontalOptions="Center" />
 
@@ -80,7 +83,7 @@
                                 <!-- RELAY -->
 
                                 <Label
-                                    Text="{Binding Relay, StringFormat='Relay: {0}'}"
+                                    Text="{Binding RelayText}"
                                     FontSize="20"
                                     HorizontalOptions="Center" />
 
@@ -89,6 +92,7 @@
 
                                 <Button
                                     Text="Detalii"
+                                    IsEnabled="{Binding IsOnline}"
                                     Clicked="OnDetailsClicked" />
 
                             </VerticalStackLayout>
