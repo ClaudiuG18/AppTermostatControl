@@ -86,6 +86,36 @@ var tests = new (string Name, Func<Task> Run)[]
         Check(card.Temp is null && card.Hum is null && card.Setpoint is null &&
             card.CalibTemp is null && card.Relay is null && card.CurrentEspData is null);
     })),
+    ("Heating indicator maps relay to distinct reported states", () => Sync(() =>
+    {
+        Check(HeatingStatus.FromRelay(1) == HeatingState.On);
+        Check(HeatingStatus.FromRelay(0) == HeatingState.Off);
+        Check(HeatingStatus.FromRelay(null) == HeatingState.Unknown);
+        Check(HeatingStatus.FromRelay(2) == HeatingState.Unknown);
+    })),
+    ("Heating indicator updates on relay changes, expiry and recovery", () => Sync(() =>
+    {
+        long now = 100;
+        var card = new EspCardViewModel(new EspConfig { Id = Id, Name = "Bench", IpAddress = Ip }, () => now);
+        var notifications = new List<string?>();
+        card.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+        Check(card.HeatingState == HeatingState.Unknown);
+        card.UpdateData(new EspData { Relay = 1 });
+        Check(card.HeatingState == HeatingState.On && notifications.Contains(nameof(EspCardViewModel.HeatingState)));
+        notifications.Clear();
+        card.UpdateData(new EspData { Relay = 0 });
+        Check(card.HeatingState == HeatingState.Off && notifications.Contains(nameof(EspCardViewModel.HeatingState)));
+        notifications.Clear();
+        now += EspCardViewModel.TelemetryMaxAgeMs;
+        card.ExpireIfStale();
+        Check(card.HeatingState == HeatingState.Unknown && notifications.Contains(nameof(EspCardViewModel.HeatingState)));
+        notifications.Clear();
+        card.UpdateData(new EspData { Relay = 1 });
+        Check(card.HeatingState == HeatingState.On && notifications.Contains(nameof(EspCardViewModel.HeatingState)));
+        notifications.Clear();
+        card.RequestFailed();
+        Check(card.HeatingState == HeatingState.Unknown && notifications.Contains(nameof(EspCardViewModel.HeatingState)));
+    })),
     ("Card disconnect clears stale values and reconnect restores telemetry", () => Sync(() =>
     {
         var card = new EspCardViewModel(new EspConfig { Id = Id, Name = "Bench", IpAddress = Ip });

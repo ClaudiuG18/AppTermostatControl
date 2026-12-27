@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:TermostatAndroid.ViewModel"
+    xmlns:controls="clr-namespace:TermostatAndroid.View.Controls"
     x:DataType="vm:MainPageViewModel"
     x:Class="TermostatAndroid.MainPage"
     Title="Termostat">
@@ -33,7 +34,8 @@
 
                     <DataTemplate x:DataType="vm:EspCardViewModel">
 
-                        <Border Padding="20">
+                        <Border Padding="20"
+                                BackgroundColor="{AppThemeBinding Light=#F8FAFC, Dark=#24292F}">
 
                             <VerticalStackLayout
                                 Spacing="10">
@@ -51,6 +53,8 @@
                                     Text="{Binding ConnectionStatus}"
                                     FontSize="16"
                                     HorizontalOptions="Center" />
+
+                                <controls:HeatingIndicator State="{Binding HeatingState}" />
 
                                 <!-- TEMPERATURA -->
 
@@ -78,14 +82,6 @@
 
                                 <Label
                                     Text="{Binding Setpoint, StringFormat='Setpoint: {0:F1} °C', TargetNullValue='Setpoint: —'}"
-                                    FontSize="20"
-                                    HorizontalOptions="Center" />
-
-
-                                <!-- RELAY -->
-
-                                <Label
-                                    Text="{Binding RelayText}"
                                     FontSize="20"
                                     HorizontalOptions="Center" />
 

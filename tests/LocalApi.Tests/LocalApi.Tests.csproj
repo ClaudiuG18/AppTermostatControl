@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Model/EspData.cs" Link="EspData.cs" />
+    <Compile Include="../../Model/HeatingState.cs" Link="HeatingState.cs" />
     <Compile Include="../../Model/EspConfig.cs" Link="EspConfig.cs" />
     <Compile Include="../../Model/EspControl.cs" Link="EspControl.cs" />
     <Compile Include="../../Model/EspContract.cs" Link="EspContract.cs" />
