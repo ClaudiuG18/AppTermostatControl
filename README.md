@@ -1,6 +1,6 @@
 # AppTermostatControl
 
-A mobile application built with C# and .NET MAUI to monitor and control ESP-based thermostats directly on the local network. Android is implemented; iOS support is under development.
+A mobile application built with C# and .NET MAUI to monitor and control ESP-based thermostats directly on the local network. Android and iOS are implemented and have passed selected bench tests, including deployment to a physical iPhone 17. Production release and broader device validation remain pending.
 
 ## Screenshots
 
@@ -63,6 +63,12 @@ A fresh device read checks for changes to edited values before a command is sent
 the local firmware API does not provide an atomic compare-and-set operation,
 so simultaneous updates between that read and the POST remain possible.
 Use private IPv4 addresses on a trusted LAN.
+
+## iOS build and development deployment
+
+See [IOS.md](IOS.md) for the verified Xcode 27.2 / .NET 10.0.404 setup,
+simulator instructions, physical iPhone provisioning and deployment,
+troubleshooting, and bench verification results.
 
 ## Android build (.NET MAUI 10)
 
