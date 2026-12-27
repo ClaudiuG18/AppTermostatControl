@@ -20,7 +20,6 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Select .NET 10 SDK
         run: |
-          dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature
           dotnet --version
           xcodebuild -version
       - run: dotnet workload install maui-ios

@@ -63,3 +63,14 @@ A fresh device read checks for changes to edited values before a command is sent
 the local firmware API does not provide an atomic compare-and-set operation,
 so simultaneous updates between that read and the POST remain possible.
 Use private IPv4 addresses on a trusted LAN.
+
+## Android build (.NET MAUI 10)
+
+Install a .NET 10 SDK (the repository's `global.json` selects the newest installed 10.0 feature band), then run from the project directory:
+
+```sh
+dotnet --version
+dotnet workload install maui-android
+dotnet build TermostatAndroid.csproj -p:TargetFrameworks=net10.0-android -f net10.0-android -c Debug
+````
+The Android application requires Android 7.0 (API 24) or newer. The existing Android and iOS application identifiers are unchanged. See [IOS.md](IOS.md) for the iOS build.
