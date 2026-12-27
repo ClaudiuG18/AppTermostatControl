@@ -174,7 +174,9 @@ public class DetailsPageViewModel : INotifyPropertyChanged
                     StatusMessage += " Recitirea datelor a eșuat.";
             }
             else if (result.Outcome == ControlOutcome.Rejected)
-                StatusMessage = "ESP a respins comanda.";
+                StatusMessage = result.Response?.Error is string error && !string.IsNullOrWhiteSpace(error)
+                    ? $"ESP a respins comanda: {error}"
+                    : "ESP a respins comanda.";
             else
                 StatusMessage = "Rezultatul comenzii este neconfirmat. Verifică valorile raportate înainte de o nouă comandă.";
         }

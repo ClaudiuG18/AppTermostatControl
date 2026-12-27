@@ -101,6 +101,8 @@ var tests = new (string Name, Func<Task> Run)[]
         Check(result is { Outcome: ControlOutcome.Applied, Response.SettingsPersisted: true });
         Check(handler.LastMethod == HttpMethod.Post && handler.LastUri == $"http://{Ip}/api/control");
         Check(handler.LastBody == """{"setpoint":25}""" && handler.Calls == 1);
+        Check(handler.LastContentLength == Encoding.UTF8.GetByteCount(handler.LastBody!));
+        Check(handler.LastContentType == "application/json");
     }),
     ("Persistence failure is applied, not saved", async () =>
         await CheckAck(Ack.Replace("\"settingsPersisted\":true", "\"settingsPersisted\":false"), ControlOutcome.Applied, false)),
@@ -120,6 +122,22 @@ var tests = new (string Name, Func<Task> Run)[]
     {
         await CheckAck("{}", ControlOutcome.Rejected, null, HttpStatusCode.BadRequest);
         await CheckAck("{}", ControlOutcome.Unconfirmed, null, HttpStatusCode.ServiceUnavailable);
+    }),
+    ("HTTP rejection preserves ESP error message", async () =>
+    {
+        using var handler = Respond("""{"error":"No JSON body"}""", HttpStatusCode.BadRequest);
+        using var client = new HttpClient(handler);
+        var result = await new EspService(client).SetControl(Ip, Id, new EspControl(25));
+        Check(result is { Outcome: ControlOutcome.Rejected, Response.Error: "No JSON body" });
+        Check(handler.Calls == 1);
+    }),
+    ("Non-JSON HTTP rejection preserves status", async () =>
+    {
+        using var handler = Respond("Bad request", HttpStatusCode.BadRequest);
+        using var client = new HttpClient(handler);
+        var result = await new EspService(client).SetControl(Ip, Id, new EspControl(25));
+        Check(result is { Outcome: ControlOutcome.Rejected, Response.Error: "HTTP 400" });
+        Check(handler.Calls == 1);
     }),
     ("Invalid command makes no request", async () =>
     {
@@ -178,6 +196,8 @@ sealed class FakeHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpRe
 {
     public int Calls { get; private set; }
     public string? LastBody { get; private set; }
+    public long? LastContentLength { get; private set; }
+    public string? LastContentType { get; private set; }
     public string? LastUri { get; private set; }
     public HttpMethod? LastMethod { get; private set; }
 
@@ -186,6 +206,8 @@ sealed class FakeHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpRe
         Calls++;
         LastUri = request.RequestUri?.AbsoluteUri;
         LastMethod = request.Method;
+        LastContentLength = request.Content?.Headers.ContentLength;
+        LastContentType = request.Content?.Headers.ContentType?.ToString();
         LastBody = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
         return await respond(request, cancellationToken);
     }

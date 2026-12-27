@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using TermostatAndroid.Model;
 
@@ -53,12 +54,32 @@ public class EspService
 
         try
         {
-            using var body = JsonContent.Create(command, EspJsonContext.Default.EspControl);
+            // ESP8266's local HTTP server expects a fixed-length JSON body.
+            // JsonContent can use chunked transfer because its length is unknown.
+            var payload = JsonSerializer.SerializeToUtf8Bytes(command, EspJsonContext.Default.EspControl);
+            using var body = new ByteArrayContent(payload);
+            body.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+            body.Headers.ContentLength = payload.Length;
+
             using var response = await _httpClient.PostAsync(url, body, token);
             if (response.StatusCode == HttpStatusCode.BadRequest ||
                 response.StatusCode == HttpStatusCode.Unauthorized ||
                 response.StatusCode == HttpStatusCode.Forbidden)
-                return new(ControlOutcome.Rejected);
+            {
+                EspControlResponse? rejected = null;
+                try
+                {
+                    rejected = await response.Content.ReadFromJsonAsync(EspJsonContext.Default.EspControlResponse, token);
+                }
+                catch (Exception ex) when (ex is JsonException or NotSupportedException)
+                {
+                    // Preserve the rejection even if its body is not JSON.
+                }
+
+                rejected ??= new EspControlResponse();
+                rejected.Error ??= $"HTTP {(int)response.StatusCode}";
+                return new(ControlOutcome.Rejected, rejected);
+            }
             if (!response.IsSuccessStatusCode)
                 return new(ControlOutcome.Unconfirmed);
 
