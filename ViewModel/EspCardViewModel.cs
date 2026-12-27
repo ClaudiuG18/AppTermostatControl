@@ -27,6 +27,8 @@ public class EspCardViewModel : INotifyPropertyChanged
     public double? CalibTemp => _data?.CalibTemp;
     public int? Relay => _data?.Relay;
     public HeatingState HeatingState => HeatingStatus.FromRelay(Relay);
+    public string HeatingIcon => HeatingStatus.Icon(HeatingState);
+    public string HeatingCaption => HeatingStatus.Caption(HeatingState);
     public string RelayText => Relay switch
     {
         1 => "Comandă încălzire PORNITĂ",
@@ -68,7 +70,7 @@ public class EspCardViewModel : INotifyPropertyChanged
     {
         foreach (var property in new[] {
             nameof(IsOnline), nameof(ConnectionStatus), nameof(Temp), nameof(Hum),
-            nameof(Setpoint), nameof(CalibTemp), nameof(Relay), nameof(RelayText), nameof(HeatingState),
+            nameof(Setpoint), nameof(CalibTemp), nameof(Relay), nameof(RelayText), nameof(HeatingState), nameof(HeatingIcon), nameof(HeatingCaption),
             nameof(CurrentEspData) })
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
     }

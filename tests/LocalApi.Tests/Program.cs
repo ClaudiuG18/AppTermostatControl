@@ -92,6 +92,12 @@ var tests = new (string Name, Func<Task> Run)[]
         Check(HeatingStatus.FromRelay(0) == HeatingState.Off);
         Check(HeatingStatus.FromRelay(null) == HeatingState.Unknown);
         Check(HeatingStatus.FromRelay(2) == HeatingState.Unknown);
+        Check(HeatingStatus.Icon(HeatingState.On) == "🔥");
+        Check(HeatingStatus.Icon(HeatingState.Off) == "⚪");
+        Check(HeatingStatus.Icon(HeatingState.Unknown) == "?");
+        Check(HeatingStatus.Caption(HeatingState.On).EndsWith("ON"));
+        Check(HeatingStatus.Caption(HeatingState.Off).EndsWith("OFF"));
+        Check(HeatingStatus.Caption(HeatingState.Unknown).EndsWith("Necunoscută"));
     })),
     ("Heating indicator updates on relay changes, expiry and recovery", () => Sync(() =>
     {
@@ -101,14 +107,14 @@ var tests = new (string Name, Func<Task> Run)[]
         card.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
         Check(card.HeatingState == HeatingState.Unknown);
         card.UpdateData(new EspData { Relay = 1 });
-        Check(card.HeatingState == HeatingState.On && notifications.Contains(nameof(EspCardViewModel.HeatingState)));
+        Check(card.HeatingState == HeatingState.On && card.HeatingIcon == "🔥" && notifications.Contains(nameof(EspCardViewModel.HeatingState)) && notifications.Contains(nameof(EspCardViewModel.HeatingIcon)) && notifications.Contains(nameof(EspCardViewModel.HeatingCaption)));
         notifications.Clear();
         card.UpdateData(new EspData { Relay = 0 });
         Check(card.HeatingState == HeatingState.Off && notifications.Contains(nameof(EspCardViewModel.HeatingState)));
         notifications.Clear();
         now += EspCardViewModel.TelemetryMaxAgeMs;
         card.ExpireIfStale();
-        Check(card.HeatingState == HeatingState.Unknown && notifications.Contains(nameof(EspCardViewModel.HeatingState)));
+        Check(card.HeatingState == HeatingState.Unknown && card.HeatingIcon == "?" && notifications.Contains(nameof(EspCardViewModel.HeatingState)) && notifications.Contains(nameof(EspCardViewModel.HeatingIcon)) && notifications.Contains(nameof(EspCardViewModel.HeatingCaption)));
         notifications.Clear();
         card.UpdateData(new EspData { Relay = 1 });
         Check(card.HeatingState == HeatingState.On && notifications.Contains(nameof(EspCardViewModel.HeatingState)));

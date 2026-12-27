@@ -42,6 +42,8 @@ public class DetailsPageViewModel : INotifyPropertyChanged
         ? (_data.SensorValid == false ? "Online · senzor invalid" : "Online")
         : "Date indisponibile";
     public HeatingState HeatingState => HeatingStatus.FromRelay(_online ? _data.Relay : null);
+    public string HeatingIcon => HeatingStatus.Icon(HeatingState);
+    public string HeatingCaption => HeatingStatus.Caption(HeatingState);
     public string RelayText => !_online ? "Starea încălzirii necunoscută"
         : _data.Relay == 1 ? "Comandă încălzire PORNITĂ" : "Comandă încălzire OPRITĂ";
 
@@ -95,6 +97,8 @@ public class DetailsPageViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(Temp));
         OnPropertyChanged(nameof(RelayText));
         OnPropertyChanged(nameof(HeatingState));
+        OnPropertyChanged(nameof(HeatingIcon));
+        OnPropertyChanged(nameof(HeatingCaption));
         OnPropertyChanged(nameof(ConnectionStatus));
         NotifyControls();
     }

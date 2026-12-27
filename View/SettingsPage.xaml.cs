@@ -87,6 +87,7 @@ public partial class SettingsPage : ContentPage
         var border = new Border
         {
             Padding = 15,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(22) },
             Content = layout
         };
 

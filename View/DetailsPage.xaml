@@ -4,7 +4,6 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:TermostatAndroid.ViewModel"
-    xmlns:controls="clr-namespace:TermostatAndroid.View.Controls"
     x:DataType="vm:DetailsPageViewModel"
     x:Class="TermostatAndroid.View.DetailsPage"
     Title="{Binding Id}">
@@ -26,7 +25,15 @@
 
             <Label Text="{Binding ConnectionStatus}" HorizontalOptions="Center" />
 
-            <controls:HeatingIndicator State="{Binding HeatingState}" />
+            <HorizontalStackLayout Spacing="8" HorizontalOptions="Center" VerticalOptions="Center">
+                <Label Text="{Binding HeatingIcon}"
+                       FontSize="32"
+                       VerticalOptions="Center" />
+                <Label Text="{Binding HeatingCaption}"
+                       FontSize="17"
+                       FontAttributes="Bold"
+                       VerticalOptions="Center" />
+            </HorizontalStackLayout>
 
             <!-- TEMPERATURA ACTUALA -->
 

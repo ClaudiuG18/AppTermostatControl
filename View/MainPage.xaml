@@ -4,7 +4,6 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:TermostatAndroid.ViewModel"
-    xmlns:controls="clr-namespace:TermostatAndroid.View.Controls"
     x:DataType="vm:MainPageViewModel"
     x:Class="TermostatAndroid.MainPage"
     Title="Termostat">
@@ -34,8 +33,10 @@
 
                     <DataTemplate x:DataType="vm:EspCardViewModel">
 
-                        <Border Padding="20"
-                                BackgroundColor="{AppThemeBinding Light=#F8FAFC, Dark=#24292F}">
+                        <Border Padding="20">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="22" />
+                            </Border.StrokeShape>
 
                             <VerticalStackLayout
                                 Spacing="10">
@@ -54,7 +55,15 @@
                                     FontSize="16"
                                     HorizontalOptions="Center" />
 
-                                <controls:HeatingIndicator State="{Binding HeatingState}" />
+                                <HorizontalStackLayout Spacing="8" HorizontalOptions="Center" VerticalOptions="Center">
+                                    <Label Text="{Binding HeatingIcon}"
+                                           FontSize="32"
+                                           VerticalOptions="Center" />
+                                    <Label Text="{Binding HeatingCaption}"
+                                           FontSize="17"
+                                           FontAttributes="Bold"
+                                           VerticalOptions="Center" />
+                                </HorizontalStackLayout>
 
                                 <!-- TEMPERATURA -->
 
