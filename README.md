@@ -72,5 +72,27 @@ Install a .NET 10 SDK (the repository's `global.json` selects the newest install
 dotnet --version
 dotnet workload install maui-android
 dotnet build TermostatAndroid.csproj -p:TargetFrameworks=net10.0-android -f net10.0-android -c Debug
-````
+```
+
 The Android application requires Android 7.0 (API 24) or newer. The existing Android and iOS application identifiers are unchanged. See [IOS.md](IOS.md) for the iOS build.
+
+### Android Bench (side-by-side testing)
+
+Bench uses the separate application ID `com.companyname.termostatandroid.bench`
+and a separate `bin/Bench` / `obj/Bench` build configuration. It includes the
+managed assemblies in the APK for direct installation (no Fast Deployment).
+It uses the development signing key, not the production key. Keep the same
+development key when updating the Bench installation.
+
+```powershell
+dotnet build TermostatAndroid.csproj -p:TargetFrameworks=net10.0-android -f net10.0-android -c Bench
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb devices
+& $adb install -r ".\bin\Bench\net10.0-android\com.companyname.termostatandroid.bench-Signed.apk"
+```
+
+ADB supports wireless debugging on compatible devices. The Bench installation
+has its own saved device list; it does not replace the existing application.
+Use a dedicated ESP test device. Do not uninstall the existing production
+application during testing.
+

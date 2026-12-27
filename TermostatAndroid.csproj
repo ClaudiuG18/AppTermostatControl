@@ -13,6 +13,7 @@
 		either BOTH runtimes must be indicated or ONLY macatalyst-x64. -->
 		<!-- For example: <RuntimeIdentifiers>maccatalyst-x64;maccatalyst-arm64</RuntimeIdentifiers> -->
 
+		<Configurations>Debug;Release;Bench</Configurations>
 		<OutputType>Exe</OutputType>
 		<RootNamespace>TermostatAndroid</RootNamespace>
 		<UseMaui>true</UseMaui>
@@ -45,6 +46,27 @@
 		<ApplicationTitle>AppTermostatControl</ApplicationTitle>
 		<ApplicationId>de.claudiu-ghise.termostat</ApplicationId>
 	</PropertyGroup>
+
+	<!-- Separate Android test app: its package and build intermediates must not
+	     overwrite the installed production app or the Debug build artifacts. -->
+	<PropertyGroup Condition="'$(Configuration)' == 'Bench' And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<ApplicationTitle>AppTermostatControl Bench</ApplicationTitle>
+		<ApplicationId>com.companyname.termostatandroid.bench</ApplicationId>
+		<EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+		<AndroidPackageFormats>apk</AndroidPackageFormats>
+		<AndroidBuildApplicationPackage>true</AndroidBuildApplicationPackage>
+		<AndroidKeyStore>false</AndroidKeyStore>
+		<DebugSymbols>true</DebugSymbols>
+		<DebugType>portable</DebugType>
+		<Optimize>false</Optimize>
+		<RunAOTCompilation>false</RunAOTCompilation>
+		<AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+	</PropertyGroup>
+
+	<Target Name="ValidateBenchPlatform" BeforeTargets="PrepareForBuild"
+	        Condition="'$(Configuration)' == 'Bench' And '$(TargetFramework)' != '' And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'">
+		<Error Text="Bench is an Android-only configuration. Select net10.0-android." />
+	</Target>
 
 	<ItemGroup>
 		<!-- App Icon -->
