@@ -147,7 +147,7 @@ public partial class SettingsPage : ContentPage
                 ip,
                 out string errorMessage))
         {
-            await DisplayAlert(
+            await DisplayAlertAsync(
                 "Eroare",
                 errorMessage,
                 "OK"
@@ -189,7 +189,7 @@ public partial class SettingsPage : ContentPage
 
         if (!_espConfigService.IsValidIp(ip))
         {
-            await DisplayAlert(
+            await DisplayAlertAsync(
                 "Eroare",
                 "Adresa IP nu este validă.",
                 "OK"
@@ -211,7 +211,7 @@ public partial class SettingsPage : ContentPage
 
         if (duplicate)
         {
-            await DisplayAlert(
+            await DisplayAlertAsync(
                 "Eroare",
                 "Acest IP este deja folosit.",
                 "OK"
@@ -243,7 +243,7 @@ public partial class SettingsPage : ContentPage
 
     private async Task DeleteEsp(EspConfig esp)
     {
-        bool confirm = await DisplayAlert(
+        bool confirm = await DisplayAlertAsync(
             "Ștergere",
             $"Ștergi ESP-ul „{esp.Name}”?",
             "Da",
