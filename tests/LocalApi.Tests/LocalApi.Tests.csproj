@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Model/EspData.cs" Link="EspData.cs" />
+    <Compile Include="../../Model/EspConfig.cs" Link="EspConfig.cs" />
+    <Compile Include="../../Model/EspControl.cs" Link="EspControl.cs" />
+    <Compile Include="../../Model/EspContract.cs" Link="EspContract.cs" />
+    <Compile Include="../../Model/EspJsonContext.cs" Link="EspJsonContext.cs" />
+    <Compile Include="../../Service/EspService.cs" Link="EspService.cs" />
+  </ItemGroup>
+</Project>

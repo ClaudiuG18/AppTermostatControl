@@ -1,0 +1,192 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using TermostatAndroid.Model;
+using TermostatAndroid.Service;
+
+const string Ip = "192.168.2.144";
+const string Id = "Test1";
+const string Telemetry = """
+    {"id":"Test1","temp":21.5,"rawTemp":26.5,"hum":60,"setpoint":20,"calibTemp":-5,"hyst":0.5,"relay":0,"sensorValid":true,"settingsPersisted":true,"gitDirty":false,"gitCommit":"09b00985dd93"}
+    """;
+const string Ack = """
+    {"success":true,"id":"Test1","setpoint":25,"calibTemp":-5,"hyst":0.5,"relay":1,"settingsPersisted":true,"storageStatus":"saved"}
+    """;
+
+var tests = new (string Name, Func<Task> Run)[]
+{
+    ("Partial setpoint JSON contains only setpoint", () => Sync(() =>
+        Check(JsonSerializer.Serialize(new EspControl(25), EspJsonContext.Default.EspControl) == """{"setpoint":25}"""))),
+    ("Partial calibration JSON contains only calibTemp", () => Sync(() =>
+        Check(JsonSerializer.Serialize(new EspControl(CalibTemp: -5), EspJsonContext.Default.EspControl) == """{"calibTemp":-5}"""))),
+    ("Both values and no hysteresis", () => Sync(() =>
+        Check(JsonSerializer.Serialize(new EspControl(25, -5), EspJsonContext.Default.EspControl) == """{"setpoint":25,"calibTemp":-5}"""))),
+    ("Valid command boundaries", () => Sync(() =>
+        Check(EspContract.IsValid(new EspControl(5, -20)) && EspContract.IsValid(new EspControl(30, 20))))),
+    ("Invalid settings and empty command rejected", () => Sync(() =>
+        Check(!EspContract.IsValid(new EspControl()) && !EspContract.IsValid(new EspControl(4.9)) &&
+            !EspContract.IsValid(new EspControl(30.1)) && !EspContract.IsValid(new EspControl(25, 21)) &&
+            !EspContract.IsValid(new EspControl(double.NaN)) && !EspContract.IsValid(new EspControl(CalibTemp: double.PositiveInfinity))))),
+    ("Unchanged fields omitted with float tolerance", () => Sync(() =>
+        Check(EspContract.Changes(20, -5, 25, -5.000001) == new EspControl(25)))),
+    ("Conflict checks only edited fields", () => Sync(() =>
+    {
+        var current = new EspData { Setpoint = 20, CalibTemp = -4 };
+        Check(!EspContract.HasConflict(new EspControl(25), 20, -5, current));
+        Check(EspContract.HasConflict(new EspControl(CalibTemp: -6), 20, -5, current));
+        current.Setpoint = 21;
+        Check(EspContract.HasConflict(new EspControl(25), 20, -5, current));
+    })),
+    ("Telemetry and false diagnostic flags preserved", async () =>
+    {
+        using var handler = Respond(Telemetry);
+        using var client = new HttpClient(handler);
+        var data = await new EspService(client).GetEspData(Ip);
+        Check(data is { Id: Id, Temp: 21.5, Hum: 60, GitDirty: false, SensorValid: true, SettingsPersisted: true });
+        Check(handler.LastUri == $"http://{Ip}/api/data" && handler.Calls == 1);
+    }),
+    ("Sensor fault accepts null measurements", async () =>
+    {
+        using var handler = Respond(Telemetry.Replace("21.5", "null").Replace("26.5", "null")
+            .Replace("\"hum\":60", "\"hum\":null").Replace("\"sensorValid\":true", "\"sensorValid\":false"));
+        using var client = new HttpClient(handler);
+        var data = await new EspService(client).GetEspData(Ip);
+        Check(data is { SensorValid: false, Temp: null, Hum: null, UsableTemperature: null });
+    }),
+    ("Fault masks numeric stale measurements", async () =>
+    {
+        using var handler = Respond(Telemetry.Replace("\"sensorValid\":true", "\"sensorValid\":false"));
+        using var client = new HttpClient(handler);
+        var data = await new EspService(client).GetEspData(Ip);
+        Check(data is { SensorValid: false, Temp: 21.5, UsableTemperature: null, UsableHumidity: null });
+    }),
+    ("Legacy telemetry missing diagnostics remains readable", async () =>
+    {
+        using var handler = Respond("""{"id":"Test1","temp":21,"rawTemp":26,"hum":60,"setpoint":20,"calibTemp":-5,"hyst":0.5,"relay":0}""");
+        using var client = new HttpClient(handler);
+        var data = await new EspService(client).GetEspData(Ip);
+        Check(data is { SensorValid: null, SettingsPersisted: null, UsableTemperature: 21 });
+    }),
+    ("Malformed telemetry and invalid values are rejected", async () =>
+    {
+        foreach (var invalid in new[] { "{", "{}", Telemetry.Replace("\"relay\":0", "\"relay\":2"),
+            Telemetry.Replace("\"setpoint\":20", "\"setpoint\":31"), Telemetry.Replace("\"temp\":21.5", "\"temp\":null") })
+        {
+            using var handler = Respond(invalid);
+            using var client = new HttpClient(handler);
+            Check(await new EspService(client).GetEspData(Ip) is null);
+        }
+    }),
+    ("Private IPv4 range boundaries", () => Sync(() =>
+    {
+        foreach (var address in new[] { "10.0.0.1", "172.16.0.1", "172.31.255.254", "192.168.2.144" })
+            Check(EspContract.IsPrivateIPv4(address));
+        foreach (var address in new[] { "172.15.0.1", "172.32.0.1", "127.0.0.1", "192.168.002.144", "192.168.2" })
+            Check(!EspContract.IsPrivateIPv4(address));
+    })),
+    ("Non-private or malformed address makes no request", async () =>
+    {
+        using var handler = Respond(Telemetry);
+        using var client = new HttpClient(handler);
+        var service = new EspService(client);
+        foreach (var address in new[] { "8.8.8.8", "::1", "192.168.2.144:80", "192.168.2.144/path" })
+            Check(await service.GetEspData(address) is null);
+        Check(handler.Calls == 0);
+    }),
+    ("Successful POST verifies ACK, persistence and exact body", async () =>
+    {
+        using var handler = Respond(Ack);
+        using var client = new HttpClient(handler);
+        var result = await new EspService(client).SetControl(Ip, Id, new EspControl(25));
+        Check(result is { Outcome: ControlOutcome.Applied, Response.SettingsPersisted: true });
+        Check(handler.LastMethod == HttpMethod.Post && handler.LastUri == $"http://{Ip}/api/control");
+        Check(handler.LastBody == """{"setpoint":25}""" && handler.Calls == 1);
+    }),
+    ("Persistence failure is applied, not saved", async () =>
+        await CheckAck(Ack.Replace("\"settingsPersisted\":true", "\"settingsPersisted\":false"), ControlOutcome.Applied, false)),
+    ("Missing persistence is unknown, not saved", async () =>
+        await CheckAck(Ack.Replace("\"settingsPersisted\":true,", ""), ControlOutcome.Applied, null)),
+    ("HTTP success with success false is rejected", async () =>
+        await CheckAck("""{"success":false,"error":"Invalid control parameters"}""", ControlOutcome.Rejected, null)),
+    ("Wrong device ACK is unconfirmed", async () =>
+        await CheckAck(Ack.Replace("Test1", "Other"), ControlOutcome.Unconfirmed, true)),
+    ("Mismatched values, missing success, malformed ACK unconfirmed", async () =>
+    {
+        await CheckAck(Ack.Replace("\"setpoint\":25", "\"setpoint\":24"), ControlOutcome.Unconfirmed, true);
+        await CheckAck("""{"ok":true}""", ControlOutcome.Unconfirmed, null);
+        await CheckAck("{", ControlOutcome.Unconfirmed, null);
+    }),
+    ("HTTP 400 rejected, HTTP 503 unconfirmed", async () =>
+    {
+        await CheckAck("{}", ControlOutcome.Rejected, null, HttpStatusCode.BadRequest);
+        await CheckAck("{}", ControlOutcome.Unconfirmed, null, HttpStatusCode.ServiceUnavailable);
+    }),
+    ("Invalid command makes no request", async () =>
+    {
+        using var handler = Respond(Ack);
+        using var client = new HttpClient(handler);
+        var result = await new EspService(client).SetControl(Ip, Id, new EspControl(31));
+        Check(result.Outcome == ControlOutcome.Rejected && handler.Calls == 0);
+    }),
+    ("Timeout is unconfirmed and never retried", async () =>
+    {
+        using var handler = new FakeHandler((_, _) => throw new TaskCanceledException("Timeout"));
+        using var client = new HttpClient(handler);
+        var result = await new EspService(client).SetControl(Ip, Id, new EspControl(25));
+        Check(result.Outcome == ControlOutcome.Unconfirmed && handler.Calls == 1);
+    }),
+    ("Explicit cancellation propagates", async () =>
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        using var handler = new FakeHandler((_, token) => Task.FromCanceled<HttpResponseMessage>(token));
+        using var client = new HttpClient(handler);
+        try { await new EspService(client).GetEspData(Ip, cancellation.Token); }
+        catch (OperationCanceledException) { return; }
+        throw new Exception("Expected cancellation");
+    })
+};
+
+int failures = 0;
+foreach (var (name, run) in tests)
+{
+    try { await run(); Console.WriteLine($"PASS {name}"); }
+    catch (Exception ex) { failures++; Console.Error.WriteLine($"FAIL {name}: {ex.Message}"); }
+}
+Console.WriteLine($"{tests.Length - failures}/{tests.Length} passed");
+return failures == 0 ? 0 : 1;
+
+static Task Sync(Action action) { action(); return Task.CompletedTask; }
+static void Check(bool condition) { if (!condition) throw new Exception("Assertion failed"); }
+
+static FakeHandler Respond(string body, HttpStatusCode status = HttpStatusCode.OK) =>
+    new((_, _) => Task.FromResult(new HttpResponseMessage(status)
+    {
+        Content = new StringContent(body, Encoding.UTF8, "application/json")
+    }));
+
+static async Task CheckAck(string json, ControlOutcome expected, bool? persisted,
+    HttpStatusCode status = HttpStatusCode.OK)
+{
+    using var handler = Respond(json, status);
+    using var client = new HttpClient(handler);
+    var result = await new EspService(client).SetControl("192.168.2.144", "Test1", new EspControl(25));
+    Check(result.Outcome == expected && result.Response?.SettingsPersisted == persisted && handler.Calls == 1);
+}
+
+sealed class FakeHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
+{
+    public int Calls { get; private set; }
+    public string? LastBody { get; private set; }
+    public string? LastUri { get; private set; }
+    public HttpMethod? LastMethod { get; private set; }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        Calls++;
+        LastUri = request.RequestUri?.AbsoluteUri;
+        LastMethod = request.Method;
+        LastBody = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+        return await respond(request, cancellationToken);
+    }
+}

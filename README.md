@@ -48,3 +48,18 @@ This personal project combines mobile application development, backend integrati
 - Web application: https://github.com/ClaudiuG18/WebTermostat
 - Firmware: https://github.com/ClaudiuG18/ESP_Cod_Termostat
 
+## Local REST contract verification
+
+Run the contract tests without a MAUI workload using the .NET 10 SDK:
+
+```sh
+dotnet run --project tests/LocalApi.Tests/LocalApi.Tests.csproj --configuration Release
+```
+
+Local commands update only changed setpoint/calibration fields. Hysteresis is
+read-only. A valid ESP acknowledgement and persistent storage confirmation
+are separate outcomes. An unconfirmed request is never automatically retried.
+A fresh device read checks for changes to edited values before a command is sent;
+the local firmware API does not provide an atomic compare-and-set operation,
+so simultaneous updates between that read and the POST remain possible.
+Use private IPv4 addresses on a trusted LAN.

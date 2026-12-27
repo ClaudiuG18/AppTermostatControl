@@ -1,4 +1,3 @@
-﻿using System.Net;
 using System.Text.Json;
 using TermostatAndroid.Model;
 
@@ -58,10 +57,7 @@ public class EspConfigService
         if (string.IsNullOrWhiteSpace(ip))
             return false;
 
-        return IPAddress.TryParse(
-            ip.Trim(),
-            out _
-        );
+        return EspContract.IsPrivateIPv4(ip.Trim());
     }
 
 
@@ -90,7 +86,7 @@ public class EspConfigService
         if (!IsValidIp(ipAddress))
         {
             errorMessage =
-                "Adresa IP nu este validă.";
+                "Introdu o adresă IPv4 privată validă.";
 
             return false;
         }

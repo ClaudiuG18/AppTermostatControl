@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using TermostatAndroid.Model;
 
@@ -36,11 +36,11 @@ public class EspCardViewModel : INotifyPropertyChanged
         }
     }
 
-    public double Temp =>
-        _data?.Temp ?? 0;
+    public double? Temp =>
+        _data?.UsableTemperature;
 
-    public double Hum =>
-        _data?.Hum ?? 0;
+    public double? Hum =>
+        _data?.UsableHumidity;
 
     public double Setpoint =>
         _data?.Setpoint ?? 0;

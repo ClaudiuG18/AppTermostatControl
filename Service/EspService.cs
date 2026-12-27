@@ -1,4 +1,5 @@
-﻿using System.Net.Http.Json;
+using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using TermostatAndroid.Model;
 
@@ -6,103 +7,72 @@ namespace TermostatAndroid.Service;
 
 public class EspService
 {
+    private static readonly HttpClient SharedClient = new(new HttpClientHandler
+    {
+        AllowAutoRedirect = false
+    }) { Timeout = TimeSpan.FromSeconds(2) };
+
     private readonly HttpClient _httpClient;
 
-    public EspService()
+    public EspService(HttpClient? httpClient = null)
     {
-        _httpClient = new HttpClient
-        {
-            Timeout = TimeSpan.FromSeconds(2)
-        };
+        _httpClient = httpClient ?? SharedClient;
     }
 
-    // =====================================================
-    // GET DATA
-    // =====================================================
-
-    public async Task<EspData?> GetEspData(
-        string ipAddress, CancellationToken token = default)
+    private static Uri? Endpoint(string ipAddress, string path)
     {
-        string url =
-            $"http://{ipAddress}/api/data";
+        return EspContract.IsPrivateIPv4(ipAddress)
+            ? new Uri($"http://{ipAddress}/{path}") : null;
+    }
 
+    public async Task<EspData?> GetEspData(string ipAddress, CancellationToken token = default)
+    {
+        var url = Endpoint(ipAddress, "api/data");
+        if (url is null) return null;
         try
         {
-            return await _httpClient
-                .GetFromJsonAsync(url, EspJsonContext.Default.EspData, token);
+            using var response = await _httpClient.GetAsync(url, token);
+            if (!response.IsSuccessStatusCode) return null;
+            var data = await response.Content.ReadFromJsonAsync(EspJsonContext.Default.EspData, token);
+            return data is not null && EspContract.IsValid(data) ? data : null;
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or NotSupportedException or IOException)
         {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine(
-                $"GET {url} ERROR: {ex.Message}"
-            );
-
             return null;
         }
     }
 
-
-    // =====================================================
-    // SET CONTROL
-    // =====================================================
-
-    public async Task<bool> SetControl(
-        string ipAddress,
-        double setpoint,
-        double calibTemp,
-        double hyst)
+    // No automatic retry: a lost response does not imply the command was not applied.
+    public async Task<ControlResult> SetControl(string ipAddress, string expectedId,
+        EspControl command, CancellationToken token = default)
     {
-        string url =
-            $"http://{ipAddress}/api/control";
-
-        var command = new EspControl(setpoint, calibTemp, hyst);
+        var url = Endpoint(ipAddress, "api/control");
+        if (url is null || string.IsNullOrWhiteSpace(expectedId) || !EspContract.IsValid(command))
+            return new(ControlOutcome.Rejected);
 
         try
         {
-            string json =
-                JsonSerializer.Serialize(command, EspJsonContext.Default.EspControl);
+            using var body = JsonContent.Create(command, EspJsonContext.Default.EspControl);
+            using var response = await _httpClient.PostAsync(url, body, token);
+            if (response.StatusCode == HttpStatusCode.BadRequest ||
+                response.StatusCode == HttpStatusCode.Unauthorized ||
+                response.StatusCode == HttpStatusCode.Forbidden)
+                return new(ControlOutcome.Rejected);
+            if (!response.IsSuccessStatusCode)
+                return new(ControlOutcome.Unconfirmed);
 
-            Console.WriteLine($"POST: {url}");
-            Console.WriteLine($"JSON: {json}");
-
-            using var content =
-                new StringContent(
-                    json,
-                    System.Text.Encoding.UTF8,
-                    "application/json"
-                );
-
-            using var response =
-                await _httpClient.PostAsync(
-                    url,
-                    content
-                );
-
-            string responseBody =
-                await response.Content
-                    .ReadAsStringAsync();
-
-            Console.WriteLine(
-                $"HTTP Status: {(int)response.StatusCode}"
-            );
-
-            Console.WriteLine(
-                $"Response: {responseBody}"
-            );
-
-            return response.IsSuccessStatusCode;
+            var result = await response.Content.ReadFromJsonAsync(EspJsonContext.Default.EspControlResponse, token);
+            if (result?.Success == false)
+                return new(ControlOutcome.Rejected, result);
+            return result is not null && EspContract.Confirms(result, expectedId, command)
+                ? new(ControlOutcome.Applied, result)
+                : new(ControlOutcome.Unconfirmed, result);
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or NotSupportedException or IOException)
         {
-            Console.WriteLine(
-                $"POST EXCEPTION: {ex}"
-            );
-
-            return false;
+            return new(ControlOutcome.Unconfirmed);
         }
     }
 }

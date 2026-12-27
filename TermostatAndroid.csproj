@@ -95,4 +95,8 @@
 	  </MauiXaml>
 	</ItemGroup>
 
+	<ItemGroup>
+		<Compile Remove="tests/**/*.cs" />
+	</ItemGroup>
+
 </Project>
