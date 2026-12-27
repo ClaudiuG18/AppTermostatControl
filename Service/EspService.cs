@@ -8,16 +8,16 @@ namespace TermostatAndroid.Service;
 
 public class EspService
 {
-    private static readonly HttpClient SharedClient = new(new HttpClientHandler
+    private static HttpClient CreateClient() => new(new HttpClientHandler
     {
         AllowAutoRedirect = false
     }) { Timeout = TimeSpan.FromSeconds(2) };
 
-    private readonly HttpClient _httpClient;
+    private readonly HttpClient? _httpClient;
 
     public EspService(HttpClient? httpClient = null)
     {
-        _httpClient = httpClient ?? SharedClient;
+        _httpClient = httpClient;
     }
 
     private static Uri? Endpoint(string ipAddress, string path)
@@ -32,14 +32,31 @@ public class EspService
         if (url is null) return null;
         try
         {
-            using var response = await _httpClient.GetAsync(url, token);
-            if (!response.IsSuccessStatusCode) return null;
+            // ESP connections are short-lived. Do not retain a native HTTP
+            // handler or a pooled socket across a device reboot.
+            using var ownedClient = _httpClient is null ? CreateClient() : null;
+            var client = _httpClient ?? ownedClient!;
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.ConnectionClose = true;
+            using var response = await client.SendAsync(request, token);
+            if (!response.IsSuccessStatusCode)
+            {
+                Console.WriteLine($"ESP {ipAddress}: GET HTTP {(int)response.StatusCode}");
+                return null;
+            }
+
             var data = await response.Content.ReadFromJsonAsync(EspJsonContext.Default.EspData, token);
-            return data is not null && EspContract.IsValid(data) ? data : null;
+            if (data is not null && EspContract.IsValid(data)) return data;
+            Console.WriteLine($"ESP {ipAddress}: invalid telemetry");
+            return null;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or NotSupportedException or IOException)
+        catch (Exception ex)
         {
+            // Native mobile handlers may surface platform-specific exceptions.
+            // A failed read must not terminate the periodic telemetry loop.
+            token.ThrowIfCancellationRequested();
+            Console.WriteLine($"ESP {ipAddress}: GET failed ({ex.GetType().Name}): {ex.Message}");
             return null;
         }
     }
@@ -61,7 +78,12 @@ public class EspService
             body.Headers.ContentType = new MediaTypeHeaderValue("application/json");
             body.Headers.ContentLength = payload.Length;
 
-            using var response = await _httpClient.PostAsync(url, body, token);
+            using var ownedClient = _httpClient is null ? CreateClient() : null;
+            var client = _httpClient ?? ownedClient!;
+            using var request = new HttpRequestMessage(HttpMethod.Post, url);
+            request.Headers.ConnectionClose = true;
+            request.Content = body;
+            using var response = await client.SendAsync(request, token);
             if (response.StatusCode == HttpStatusCode.BadRequest ||
                 response.StatusCode == HttpStatusCode.Unauthorized ||
                 response.StatusCode == HttpStatusCode.Forbidden)

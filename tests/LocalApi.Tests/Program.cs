@@ -45,6 +45,7 @@ var tests = new (string Name, Func<Task> Run)[]
         var data = await new EspService(client).GetEspData(Ip);
         Check(data is { Id: Id, Temp: 21.5, Hum: 60, GitDirty: false, SensorValid: true, SettingsPersisted: true });
         Check(handler.LastUri == $"http://{Ip}/api/data" && handler.Calls == 1);
+        Check(handler.LastConnectionClose == true);
     }),
     ("Sensor fault accepts null measurements", async () =>
     {
@@ -125,7 +126,7 @@ var tests = new (string Name, Func<Task> Run)[]
         Check(handler.LastMethod == HttpMethod.Post && handler.LastUri == $"http://{Ip}/api/control");
         Check(handler.LastBody == """{"setpoint":25}""" && handler.Calls == 1);
         Check(handler.LastContentLength == Encoding.UTF8.GetByteCount(handler.LastBody!));
-        Check(handler.LastContentType == "application/json");
+        Check(handler.LastContentType == "application/json" && handler.LastConnectionClose == true);
     }),
     ("Persistence failure is applied, not saved", async () =>
         await CheckAck(Ack.Replace("\"settingsPersisted\":true", "\"settingsPersisted\":false"), ControlOutcome.Applied, false)),
@@ -176,6 +177,26 @@ var tests = new (string Name, Func<Task> Run)[]
         var result = await new EspService(client).SetControl(Ip, Id, new EspControl(25));
         Check(result.Outcome == ControlOutcome.Unconfirmed && handler.Calls == 1);
     }),
+    ("Telemetry resumes after transport and native-handler failures", async () =>
+    {
+        int calls = 0;
+        using var handler = new FakeHandler((_, _) =>
+        {
+            calls++;
+            if (calls == 1) throw new HttpRequestException("ESP disconnected");
+            if (calls == 2) throw new InvalidOperationException("Simulated native handler failure");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(Telemetry, Encoding.UTF8, "application/json")
+            });
+        });
+        using var client = new HttpClient(handler);
+        var service = new EspService(client);
+        Check(await service.GetEspData(Ip) is null);
+        Check(await service.GetEspData(Ip) is null);
+        Check(await service.GetEspData(Ip) is { Id: Id });
+        Check(calls == 3 && handler.LastConnectionClose == true);
+    }),
     ("Explicit cancellation propagates", async () =>
     {
         using var cancellation = new CancellationTokenSource();
@@ -221,6 +242,7 @@ sealed class FakeHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpRe
     public string? LastBody { get; private set; }
     public long? LastContentLength { get; private set; }
     public string? LastContentType { get; private set; }
+    public bool? LastConnectionClose { get; private set; }
     public string? LastUri { get; private set; }
     public HttpMethod? LastMethod { get; private set; }
 
@@ -229,6 +251,7 @@ sealed class FakeHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpRe
         Calls++;
         LastUri = request.RequestUri?.AbsoluteUri;
         LastMethod = request.Method;
+        LastConnectionClose = request.Headers.ConnectionClose;
         LastContentLength = request.Content?.Headers.ContentLength;
         LastContentType = request.Content?.Headers.ContentType?.ToString();
         LastBody = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);

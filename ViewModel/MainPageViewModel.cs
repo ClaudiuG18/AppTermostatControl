@@ -25,9 +25,12 @@ public class MainPageViewModel : INotifyPropertyChanged
         _espService = new EspService();
         _configService = new EspConfigService();
 
-        RefreshCommand = new Command(
-            LoadEspConfigs
-        );
+        RefreshCommand = new Command(async () =>
+        {
+            // Refresh must restart polling, not just recreate offline cards.
+            StopPolling();
+            await StartPolling();
+        });
 
     }
 
